@@ -3,7 +3,8 @@ extends Node3D
 @export var lod_target: Node3D
 @export var path: String = "../botw_utils/export/"
 @export var tile_material: ShaderMaterial
-@export var custom_scale: float = 0.25
+@export var water_material: ShaderMaterial
+@export var custom_scale: float = 0.025
 @export_flags("0:1", "1:2", "2:4", "3:8", "4:16", "5:32", "6:64", "7:128", "8:256") var lod_mask: int = 0b111111111
 
 var heightmap_cache: Dictionary[Vector3, PackedByteArray] = {}
@@ -13,9 +14,10 @@ var _world_scale: float
 
 var _lod_section := Vector2i(-9999,-9999)
 const LOD_SECTION_SIZE := 1.0 # corresponds to LOD level 5 tile
-var _spawned_tiles: Dictionary[String, MeshInstance3D] = {}
+var _spawned_tiles: Dictionary[String, TerrainTile] = {}
 
 var _tex_array: Texture2DArray = Texture2DArray.new()
+var _uv_scales: PackedVector2Array
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
@@ -27,33 +29,28 @@ func _ready() -> void:
 	_tex_array.create_from_images(images)
 	tile_material.set_shader_parameter("terrain_textures", _tex_array)
 	
+	
 	_header = JSON.parse_string(FileAccess.get_file_as_string(path + "terrain.json"))
 	_max_height = _header["max_height"]
 	_world_scale = _header["world_scale"]
 	for tile in _header["tiles"]:
 		tile["lod"] = int(tile["lod"])
+	
+	for uv in _header["uv_scales"]:
+		_uv_scales.append(Vector2(uv[0], uv[1]))
+	tile_material.set_shader_parameter("uv_scales", _uv_scales)
+	print(_uv_scales)
+	
 
 func load_mate(file_path: String) -> ImageTexture:
 	var bytes := FileAccess.get_file_as_bytes(file_path)
 	var img = Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, bytes)
 	return ImageTexture.create_from_image(img)
 
-func gen_tile(tile: Dictionary) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	m.scale = Vector3(tile["scale"]*_world_scale*custom_scale, _max_height*custom_scale, tile["scale"]*_world_scale*custom_scale)
-	var height_bytes = FileAccess.get_file_as_bytes(path + "hght/" + tile["name"] + ".hght")
-	var mat_texture = load_mate(path  + "mate/" + tile["name"] + ".mate")
-	var array = TerrainMesher.generate_tile_mesh(height_bytes)
-	var arr_mesh = ArrayMesh.new()
-	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, array)
-	m.mesh = arr_mesh
-	m.position = Vector3((tile["x"]-(tile["scale"]*0.5)), LOD_H_OFFSETS[tile["lod"]], (tile["z"]-(tile["scale"]*0.5)))*_world_scale*custom_scale
-	var mat = tile_material.duplicate()
-	mat.set_shader_parameter("uv_tiling", 32.0*tile["scale"])
-	mat.set_shader_parameter("splat_map", mat_texture)
-	m.material_override = mat
-	_spawned_tiles[tile["name"]] = m
-	return m
+func gen_tile(tile: Dictionary) -> TerrainTile:
+	var t = TerrainTile.new(tile, tile_material, water_material, _max_height, _world_scale, custom_scale, path)
+	_spawned_tiles[tile["name"]] = t
+	return t
 
 func ensure_tile(tile: Dictionary) -> void:
 	if tile["name"] in _spawned_tiles:

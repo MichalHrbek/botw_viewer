@@ -71,3 +71,63 @@ static func generate_tile_mesh(heightmap: PackedByteArray) -> Array:
 	arrays[Mesh.ARRAY_INDEX] = indices
 
 	return arrays
+
+const WATER_GRID_SIZE = 64
+#const WATER_HEIGHT_SCALE = 0.0122075;
+const WATER_SPACING = 1/63.0
+
+static var _water_plane: ArrayMesh
+
+static func get_water_mesh() -> ArrayMesh:
+	if _water_plane:
+		return _water_plane
+	
+	print("Generating")
+	
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	
+	vertices.resize(WATER_GRID_SIZE*WATER_GRID_SIZE)
+	normals.resize(WATER_GRID_SIZE*WATER_GRID_SIZE)
+	uvs.resize(WATER_GRID_SIZE*WATER_GRID_SIZE)
+	var num_quads: int = (WATER_GRID_SIZE - 1) * (WATER_GRID_SIZE - 1)
+	indices.resize(num_quads * 6)
+	normals.fill(Vector3.UP)
+	
+	for z in range(WATER_GRID_SIZE):
+		for x in range(WATER_GRID_SIZE):
+			var i: int = (x % WATER_GRID_SIZE) + z * WATER_GRID_SIZE
+			var y: float = 0.0
+			vertices[i] = Vector3(x * WATER_SPACING, y, z * WATER_SPACING)
+			uvs[i] = Vector2(float(x) / (WATER_GRID_SIZE - 1), float(z) / (WATER_GRID_SIZE - 1))
+	
+	var idx_ptr := 0
+	for z in range(WATER_GRID_SIZE - 1):
+		for x in range(WATER_GRID_SIZE - 1):
+			var top_left: int = x + z * WATER_GRID_SIZE
+			var top_right: int = (x + 1) + z * WATER_GRID_SIZE
+			var bottom_left: int = x + (z + 1) * WATER_GRID_SIZE
+			var bottom_right: int = (x + 1) + (z + 1) * WATER_GRID_SIZE
+
+			indices[idx_ptr] = top_left
+			indices[idx_ptr + 1] = top_right
+			indices[idx_ptr + 2] = bottom_left
+			
+			indices[idx_ptr + 3] = top_right
+			indices[idx_ptr + 4] = bottom_right
+			indices[idx_ptr + 5] = bottom_left
+			
+			idx_ptr += 6
+	
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+
+	_water_plane = ArrayMesh.new()
+	_water_plane.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _water_plane

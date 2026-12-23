@@ -21,7 +21,9 @@ var _tex_array: Texture2DArray = Texture2DArray.new()
 func _ready() -> void:
 	var images = []
 	for i in 83:
-		images.push_back(Image.load_from_file(path + "textures/MaterialAlb-%d.png" % i))
+		var image = Image.load_from_file(path + "textures/MaterialAlb-%d.png" % i)
+		image.generate_mipmaps()
+		images.push_back(image)
 	_tex_array.create_from_images(images)
 	tile_material.set_shader_parameter("terrain_textures", _tex_array)
 	

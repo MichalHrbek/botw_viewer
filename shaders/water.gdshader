@@ -1,7 +1,9 @@
 shader_type spatial;
 
 uniform sampler2D water_data : filter_nearest, repeat_disable;
-const float height_scale = 1.0;
+uniform float uv_tiling = 1.0;
+uniform float height_scale = 1.0;
+uniform float tile_size = 1.0;
 
 const vec3 WATER_COLORS[8] = vec3[8](
 	vec3(0.10, 0.45, 0.72), // 0: Water
@@ -14,15 +16,11 @@ const vec3 WATER_COLORS[8] = vec3[8](
 	vec3(0.05, 0.22, 0.50)  // 7: Sea / Ocean
 );
 
-varying float normalized_height;
-
 void vertex() {
 	ivec2 coord = clamp(ivec2(round(UV * 63.0)), ivec2(0), ivec2(63));
 	vec4 data = texelFetch(water_data, coord, 0);
 	
-	VERTEX.y = data.r * height_scale;
-	
-	normalized_height = data.r;
+	VERTEX = vec3(VERTEX.x*tile_size, data.r*height_scale, VERTEX.z*tile_size);
 }
 
 void fragment() {
@@ -33,6 +31,5 @@ void fragment() {
 	int mat_idx = (packed_a >> 8) & 0xFF;
 	
 	ALBEDO = WATER_COLORS[mat_idx];
-	//ALBEDO = vec3(float(mat_idx) / 7.0);
-	//ALBEDO = mix(low_color.rgb, high_color.rgb, normalized_height);
+	ALPHA = 0.85;
 }

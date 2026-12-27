@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://cgw3uqelkj21u"]
 
 [ext_resource type="Script" uid="uid://tcfky5w2okvy" path="res://scripts/terrain.gd" id="1_sugp2"]
+[ext_resource type="Script" uid="uid://db6gr7vc10xrj" path="res://scripts/debug_ui.gd" id="1_tbgi4"]
 [ext_resource type="Shader" uid="uid://dk03gp345to36" path="res://shaders/tile.gdshader" id="2_jyhfs"]
 [ext_resource type="Shader" uid="uid://tq6p2epi80v3" path="res://shaders/water.gdshader" id="3_jyhfs"]
 [ext_resource type="Script" uid="uid://cceb30nmre84c" path="res://scripts/freecam.gd" id="3_tbgi4"]
@@ -42,11 +43,21 @@ environment = SubResource("Environment_h2yge")
 transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, 0, 0, 0)
 shadow_enabled = true
 
+[node name="DebugUI" type="RichTextLabel" parent="." unique_id=1388151807 node_paths=PackedStringArray("terrain")]
+offset_right = 409.0
+offset_bottom = 395.0
+focus_mode = 2
+text = "Loading"
+selection_enabled = true
+script = ExtResource("1_tbgi4")
+terrain = NodePath("../Terrain")
+
 [node name="Terrain" type="Node3D" parent="." unique_id=1753974349 node_paths=PackedStringArray("lod_target")]
 script = ExtResource("1_sugp2")
 lod_target = NodePath("../Camera3D")
 tile_material = SubResource("ShaderMaterial_0xm2m")
 water_material = SubResource("ShaderMaterial_sugp2")
+lod_mask = 63
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=2136473782]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 100, 0)

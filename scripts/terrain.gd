@@ -1,3 +1,4 @@
+class_name Terrain
 extends Node3D
 
 @export var lod_target: Node3D
@@ -12,14 +13,13 @@ var _header: Dictionary
 var _max_height: float
 var _world_scale: float
 
-var _lod_section := Vector2i(-9999,-9999)
-const LOD_SECTION_SIZE := 1.0 # corresponds to LOD level 5 tile
-
 var _spawned_tiles: Dictionary[String, TerrainTile] = {}
-var _loading_tiles: Dictionary[String, bool] = {} # bool representing whether the tile should be visible once finished.
+var _loading_tiles: Dictionary[String, bool] = {} # bool representing whether the tile should be visible once finished
 
 var _tex_array: Texture2DArray = Texture2DArray.new()
 var _uv_scales: PackedVector2Array
+
+var tree: OctreeLOD
 
 func _ready() -> void:
 	var images = []
@@ -33,13 +33,20 @@ func _ready() -> void:
 	_header = JSON.parse_string(FileAccess.get_file_as_string(path + "terrain.json"))
 	_max_height = _header["max_height"]
 	_world_scale = _header["world_scale"]
+	
+	var masked_tiles = []
 	for tile in _header["tiles"]:
 		tile["lod"] = int(tile["lod"])
+		if lod_mask & (1 << tile["lod"]):
+			masked_tiles.append(tile)
+	_header["tiles"] = masked_tiles
 	
 	for uv in _header["uv_scales"]:
 		_uv_scales.append(Vector2(uv[0], uv[1]))
 	tile_material.set_shader_parameter("uv_scales", _uv_scales)
-	print(_uv_scales)
+	
+	tree = OctreeLOD.new(_header)
+	#print(tree.tree)
 
 func load_mate(file_path: String) -> ImageTexture:
 	var bytes := FileAccess.get_file_as_bytes(file_path)
@@ -70,6 +77,10 @@ func ensure_tile(tile: Dictionary) -> void:
 	_loading_tiles[tile_name] = true
 	WorkerThreadPool.add_task(_gen_tile_threaded.bind(tile))
 
+func global_to_world(pos: Vector3) -> Vector2:
+	var lpos := to_local(pos)
+	return Vector2(lpos.x/(_world_scale*custom_scale), lpos.z/(_world_scale*custom_scale))
+
 func ensure_no_tile(tile: Dictionary) -> void:
 	var tile_name: String = tile["name"]
 	
@@ -78,31 +89,14 @@ func ensure_no_tile(tile: Dictionary) -> void:
 	elif tile_name in _loading_tiles:
 		_loading_tiles[tile_name] = false
 
-func calc_section(pos: Vector3) -> Vector2i:
-	pos = to_local(pos)/(_world_scale*custom_scale*LOD_SECTION_SIZE)
-	return Vector2i(round(pos.x), round(pos.z))
-
 func _process(_delta: float) -> void:
-	var new_section = calc_section(lod_target.global_position)
-	if new_section == _lod_section:
-		return
-	_lod_section = new_section
-	print(lod_target.global_position)
-	print(new_section)
-	for i in 9:
-		if not lod_mask & (1<<i):
-			continue
-		var lodpos := Vector2(_lod_section)*LOD_SECTION_SIZE
-		var lodsize := Vector2(LEVEL2SCALE[i], LEVEL2SCALE[i])
-		var lodrect := Rect2(lodpos, lodsize)
-		for tile in _header["tiles"]:
-			if tile["lod"] != i:
-				continue
-			var tilerect := Rect2(Vector2(tile["x"], tile["z"]), lodsize)
-			if lodrect.intersects(tilerect):
-				ensure_tile(tile)
-			else:
-				ensure_no_tile(tile)
+	for i in _spawned_tiles.values():
+		i.hide()
+	
+	var pos := global_to_world(lod_target.global_position)
+	for i in tree.get_visible(pos):
+		ensure_tile(tree.tiles[i])
+	print(pos)
 
 const SCALE2LEVEL = {
 	0.125: 8,

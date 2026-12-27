@@ -38,7 +38,7 @@ func _init(tile: Dictionary, tile_material: ShaderMaterial, water_material: Shad
 	
 	meshi.custom_aabb = AABB(
 		Vector3(0.0, 0.0, 0.0),
-		Vector3(tile["scale"]*world_scale*2.0, max_height, tile["scale"]*world_scale*2.0)
+		Vector3(tile["scale"]*world_scale, max_height, tile["scale"]*world_scale)
 	)
 	
 	if tile["water"]:
@@ -48,7 +48,6 @@ func _init(tile: Dictionary, tile_material: ShaderMaterial, water_material: Shad
 		water_material.set_shader_parameter("height_scale", max_height)
 		water_material.set_shader_parameter("tile_size", tile["scale"]*world_scale)
 		meshi.set_surface_override_material(1, water_material)
-		print("Water")
 
 	add_child(meshi)
 

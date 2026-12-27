@@ -14,12 +14,13 @@ var _world_scale: float
 
 var _lod_section := Vector2i(-9999,-9999)
 const LOD_SECTION_SIZE := 1.0 # corresponds to LOD level 5 tile
+
 var _spawned_tiles: Dictionary[String, TerrainTile] = {}
+var _loading_tiles: Dictionary[String, bool] = {} # bool representing whether the tile should be visible once finished.
 
 var _tex_array: Texture2DArray = Texture2DArray.new()
 var _uv_scales: PackedVector2Array
 
-# Called when the node enters the scene tree for the first time.
 func _ready() -> void:
 	var images = []
 	for i in 83:
@@ -28,7 +29,6 @@ func _ready() -> void:
 		images.push_back(image)
 	_tex_array.create_from_images(images)
 	tile_material.set_shader_parameter("terrain_textures", _tex_array)
-	
 	
 	_header = JSON.parse_string(FileAccess.get_file_as_string(path + "terrain.json"))
 	_max_height = _header["max_height"]
@@ -40,27 +40,43 @@ func _ready() -> void:
 		_uv_scales.append(Vector2(uv[0], uv[1]))
 	tile_material.set_shader_parameter("uv_scales", _uv_scales)
 	print(_uv_scales)
-	
 
 func load_mate(file_path: String) -> ImageTexture:
 	var bytes := FileAccess.get_file_as_bytes(file_path)
 	var img = Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, bytes)
 	return ImageTexture.create_from_image(img)
 
-func gen_tile(tile: Dictionary) -> TerrainTile:
-	var t = TerrainTile.new(tile, tile_material, water_material, _max_height, _world_scale, custom_scale, path)
-	_spawned_tiles[tile["name"]] = t
-	return t
+func _gen_tile_threaded(tile: Dictionary) -> void:
+	var t := TerrainTile.new(tile, tile_material, water_material, _max_height, _world_scale, custom_scale, path)
+	_on_tile_generated.call_deferred(tile["name"], t)
+
+func _on_tile_generated(tile_name: String, t: TerrainTile) -> void:
+	t.visible = _loading_tiles.get(tile_name, false)
+	_loading_tiles.erase(tile_name)
+	_spawned_tiles[tile_name] = t
+	add_child(t)
 
 func ensure_tile(tile: Dictionary) -> void:
-	if tile["name"] in _spawned_tiles:
-		_spawned_tiles[tile["name"]].show()
+	var tile_name: String = tile["name"]
+	
+	if tile_name in _spawned_tiles:
+		_spawned_tiles[tile_name].show()
 		return
-	add_child(gen_tile(tile))
+	
+	if tile_name in _loading_tiles:
+		_loading_tiles[tile_name] = true
+		return
+	
+	_loading_tiles[tile_name] = true
+	WorkerThreadPool.add_task(_gen_tile_threaded.bind(tile))
 
 func ensure_no_tile(tile: Dictionary) -> void:
-	if tile["name"] in _spawned_tiles:
-		_spawned_tiles[tile["name"]].hide()
+	var tile_name: String = tile["name"]
+	
+	if tile_name in _spawned_tiles:
+		_spawned_tiles[tile_name].hide()
+	elif tile_name in _loading_tiles:
+		_loading_tiles[tile_name] = false
 
 func calc_section(pos: Vector3) -> Vector2i:
 	pos = to_local(pos)/(_world_scale*custom_scale*LOD_SECTION_SIZE)
@@ -110,16 +126,4 @@ const LEVEL2SCALE = {
 	2: 8.0,
 	1: 16.0,
 	0: 32.0,
-}
-
-const LOD_H_OFFSETS = {
-	0: -(0.5**3),
-	1: -(0.5**4),
-	2: -(0.5**5),
-	3: -(0.5**6),
-	4: -(0.5**7),
-	5: -0.0,
-	6: -0.0,
-	7: -0.0,
-	8: -0.0,
 }

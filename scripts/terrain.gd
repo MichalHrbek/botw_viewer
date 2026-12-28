@@ -77,9 +77,22 @@ func ensure_tile(tile: Dictionary) -> void:
 	_loading_tiles[tile_name] = true
 	WorkerThreadPool.add_task(_gen_tile_threaded.bind(tile))
 
-func global_to_world(pos: Vector3) -> Vector2:
+func global_to_terrain(pos: Vector3) -> Vector2:
 	var lpos := to_local(pos)
 	return Vector2(lpos.x/(_world_scale*custom_scale), lpos.z/(_world_scale*custom_scale))
+
+func global_to_world(pos: Vector3) -> Vector2:
+	var lpos := to_local(pos)
+	return Vector2(lpos.x/custom_scale, lpos.z/custom_scale)
+
+const ALPHABET = "ABCDEFGHIJ"
+func world_to_map_unit(wpos: Vector2) -> String:
+	var col: int = clampi(int(floor((wpos.x + 5000.0) / 1000.0)), 0, 9)
+	var row: int = clampi(int(floor((wpos.y + 4000.0) / 1000.0)) + 1, 1, 8)
+	return "%s-%d" % [ALPHABET[col], row]
+
+func get_map_area() -> String:
+	return world_to_map_unit(global_to_world(lod_target.global_position))
 
 func ensure_no_tile(tile: Dictionary) -> void:
 	var tile_name: String = tile["name"]
@@ -93,10 +106,10 @@ func _process(_delta: float) -> void:
 	for i in _spawned_tiles.values():
 		i.hide()
 	
-	var pos := global_to_world(lod_target.global_position)
+	var pos := global_to_terrain(lod_target.global_position)
 	for i in tree.get_visible(pos):
 		ensure_tile(tree.tiles[i])
-	print(pos)
+	#print(pos)
 
 const SCALE2LEVEL = {
 	0.125: 8,

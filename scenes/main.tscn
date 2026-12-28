@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://tcfky5w2okvy" path="res://scripts/terrain.gd" id="1_sugp2"]
 [ext_resource type="Script" uid="uid://db6gr7vc10xrj" path="res://scripts/debug_ui.gd" id="1_tbgi4"]
 [ext_resource type="Shader" uid="uid://dk03gp345to36" path="res://shaders/tile.gdshader" id="2_jyhfs"]
+[ext_resource type="Script" uid="uid://dxbxlvjfehf8m" path="res://scripts/prop_manager.gd" id="2_tefeu"]
 [ext_resource type="Shader" uid="uid://tq6p2epi80v3" path="res://shaders/water.gdshader" id="3_jyhfs"]
 [ext_resource type="Script" uid="uid://cceb30nmre84c" path="res://scripts/freecam.gd" id="3_tbgi4"]
 
@@ -50,6 +51,10 @@ focus_mode = 2
 text = "Loading"
 selection_enabled = true
 script = ExtResource("1_tbgi4")
+terrain = NodePath("../Terrain")
+
+[node name="Props" type="Node3D" parent="." unique_id=596563180 node_paths=PackedStringArray("terrain")]
+script = ExtResource("2_tefeu")
 terrain = NodePath("../Terrain")
 
 [node name="Terrain" type="Node3D" parent="." unique_id=1753974349 node_paths=PackedStringArray("lod_target")]

@@ -3,52 +3,65 @@ extends Node3D
 @export var terrain: Terrain
 @export var prop_material: StandardMaterial3D
 
-func spawn_prop(prop: Dictionary) -> void:
+var props: Dictionary = {}
+var actor_info: Dictionary = {}
+var _spawned_areas: Array[String] = []
+var _data_loaded: bool = false
+
+func _ready() -> void:
+	WorkerThreadPool.add_task(_load_json_task)
+
+func _load_json_task() -> void:
+	print("Parsing props.json")
+	props = JSON.parse_string(FileAccess.get_file_as_string(terrain.path + "props.json"))
+	print("Parsing actor_info.json")
+	actor_info = JSON.parse_string(FileAccess.get_file_as_string(terrain.path + "actor_info.json"))
+	print("Done parsing json")
+	_data_loaded = true
+
+func _process(_delta: float) -> void:
+	if not _data_loaded:
+		return
+	
+	var area := terrain.get_map_area()
+	if area in _spawned_areas or not props.has(area):
+		return
+	
+	_spawned_areas.push_back(area)
+	WorkerThreadPool.add_task(func(): _spawn_area_task(area))
+
+func _spawn_area_task(area: String) -> void:
+	print("Spawning %s" % area)
+	for i in props[area]["Objs"]:
+		if META_PROPS.get(i["UnitConfigName"], true):
+			spawn_prop(i, terrain.path, terrain.custom_scale)
+	print("Done spawning %s" % area)
+
+func spawn_prop(prop: Dictionary, base_path: String, custom_scale: float) -> void:
 	var conf_name: String = prop["UnitConfigName"]
 	var info = actor_info.get(conf_name)
 	
 	var node: Node3D
 	if info and info.get("mainModel"):
-		node = load_glb_at_runtime(terrain.path + "models/" + info["mainModel"] + ".glb")
+		node = load_glb_at_runtime(base_path + "models/" + info["mainModel"] + ".glb")
 		if node:
-			apply_material_recursive(node, prop_material, info.get("traverseDist", 0.0)*terrain.custom_scale)
+			apply_material_recursive(node, prop_material, info.get("traverseDist", 0.0) * custom_scale)
 	
 	if not node:
 		node = Label3D.new()
 		node.text = conf_name
 		node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		node.visibility_range_end = info.get("traverseDist", 200.0)*terrain.custom_scale
+		node.visibility_range_end = (info.get("traverseDist", 200.0) if info else 200.0) * custom_scale
 	else:
-		node.scale = _parse_scale(prop["Scale"])*terrain.custom_scale # *_parse_info_scale(info) - unused
+		node.scale = _parse_scale(prop["Scale"]) * custom_scale
 	
-	node.position = _parse_position(prop["Translate"])*terrain.custom_scale
+	node.position = _parse_position(prop["Translate"]) * custom_scale
 	node.quaternion = Basis.from_euler(
 		_parse_rotation(prop["Rotate"]),
 		EULER_ORDER_ZYX
 	).get_rotation_quaternion()
 	
-	add_child(node)
-
-var props: Dictionary
-var actor_info: Dictionary
-var _spawned_areas: Array[String] = []
-
-func _ready() -> void:
-	print("Parsing props.json")
-	props = JSON.parse_string(FileAccess.get_file_as_string(terrain.path + "props.json"))
-	print("Parsing actor_info.json")
-	actor_info = JSON.parse_string(FileAccess.get_file_as_string(terrain.path + "actor_info.json"))
-
-func _process(_delta: float) -> void:
-	var area := terrain.get_map_area()
-	if area in _spawned_areas:
-		return
-	_spawned_areas.push_back(area)
-	print("Spawning %s" % area)
-	for i in props[area]["Objs"]:
-		if META_PROPS.get(i["UnitConfigName"], true):
-			spawn_prop(i)
-	print("Done spawning")
+	add_child.call_deferred(node)
 
 func load_glb_at_runtime(path: String) -> Node3D:
 	var gltf_document := GLTFDocument.new()
@@ -70,7 +83,6 @@ func apply_material_recursive(node: Node, material: Material, visibility_range_e
 
 	for child in node.get_children():
 		apply_material_recursive(child, material, visibility_range_end)
-
 
 func _parse_info_scale(info: Dictionary) -> Vector3:
 	var base: float = info.get("actorScale", 1.0)

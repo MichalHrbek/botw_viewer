@@ -12,7 +12,7 @@ func tile_fmt(idx: Vector3i) -> String:
 	return "%s vis%d water%d" % [tile_name, int(tile_visible), int(tile["water"])]
 
 func _process(delta: float) -> void:
-	text = ""
+	text = "FPS: %d\n" % int(1/delta)
 	var tpos := terrain.global_to_terrain(terrain.lod_target.global_position)
 	for idx in terrain.tree.tiles:
 		var full := terrain.tree.LEVEL2SCALE[idx.y]

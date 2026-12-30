@@ -1,24 +1,44 @@
 extends Node3D
 
 @export var terrain: Terrain
+@export var prop_material: StandardMaterial3D
 
 func spawn_prop(prop: Dictionary) -> void:
-	var node := Label3D.new()
-	node.text = prop["UnitConfigName"]
-	node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	var trans = prop["Translate"]
-	node.position = Vector3(trans[0], trans[1]+2, trans[2])*terrain.custom_scale
+	var conf_name: String = prop["UnitConfigName"]
+	var info = actor_info.get(conf_name)
+	
+	var node: Node3D
+	if info and info.get("mainModel"):
+		node = load_glb_at_runtime(terrain.path + "models/" + info["mainModel"] + ".glb")
+		if node:
+			apply_material_recursive(node, prop_material, info.get("traverseDist", 0.0)*terrain.custom_scale)
+	
+	if not node:
+		node = Label3D.new()
+		node.text = conf_name
+		node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	else:
+		node.scale = _parse_scale(prop["Scale"])*terrain.custom_scale
+	
+	node.position = _parse_position(prop["Translate"])*terrain.custom_scale
+	node.quaternion = Basis.from_euler(
+		_parse_rotation(prop["Rotate"])*terrain.custom_scale,
+		EULER_ORDER_ZYX
+	).get_rotation_quaternion()
+	
 	add_child(node)
 
 var props: Dictionary
+var actor_info: Dictionary
 var _spawned_areas: Array[String] = []
 
 func _ready() -> void:
-	print("Parsing")
+	print("Parsing props.json")
 	props = JSON.parse_string(FileAccess.get_file_as_string(terrain.path + "props.json"))
-	print(props.keys())
+	print("Parsing actor_info.json")
+	actor_info = JSON.parse_string(FileAccess.get_file_as_string(terrain.path + "actor_info.json"))
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	var area := terrain.get_map_area()
 	if area in _spawned_areas:
 		return
@@ -28,6 +48,48 @@ func _process(delta: float) -> void:
 		if META_PROPS.get(i["UnitConfigName"], true):
 			spawn_prop(i)
 	print("Done spawning")
+
+func load_glb_at_runtime(path: String) -> Node3D:
+	var gltf_document := GLTFDocument.new()
+	var gltf_state := GLTFState.new()
+
+	var error := gltf_document.append_from_file(path, gltf_state)
+
+	if error == OK:
+		var root_node := gltf_document.generate_scene(gltf_state)
+		return root_node
+	else:
+		push_error("Failed to load GLB file: " + path + " (Error code: " + str(error) + ")")
+		return null
+
+func apply_material_recursive(node: Node, material: Material, visibility_range_end: float) -> void:
+	if node is MeshInstance3D:
+		node.material_override = material
+		node.visibility_range_end = visibility_range_end
+
+	for child in node.get_children():
+		apply_material_recursive(child, material, visibility_range_end)
+
+func _parse_rotation(value) -> Vector3:
+	if value is float:
+		return Vector3(value, 0, 0)
+	if value is Array:
+		return Vector3(value[0], value[1], value[2])
+	return Vector3.ZERO
+
+func _parse_scale(value) -> Vector3:
+	if value is float:
+		return Vector3(value, value, value)
+	if value is Array:
+		return Vector3(value[0], value[1], value[2])
+	return Vector3.ONE
+
+func _parse_position(value) -> Vector3:
+	if value is float:
+		return Vector3(value, value, value)
+	if value is Array:
+		return Vector3(value[0], value[1], value[2])
+	return Vector3.ZERO
 
 const META_PROPS = {
 	'ActorObserverByActorTagTag': false,

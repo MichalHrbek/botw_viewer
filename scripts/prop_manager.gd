@@ -17,6 +17,7 @@ func spawn_prop(prop: Dictionary) -> void:
 		node = Label3D.new()
 		node.text = conf_name
 		node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		node.visibility_range_end = info.get("traverseDist", 200.0)*terrain.custom_scale
 	else:
 		node.scale = _parse_scale(prop["Scale"])*terrain.custom_scale # *_parse_info_scale(info) - unused
 	

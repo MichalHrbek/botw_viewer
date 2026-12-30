@@ -5,6 +5,7 @@
 [ext_resource type="Shader" uid="uid://dk03gp345to36" path="res://shaders/tile.gdshader" id="2_jyhfs"]
 [ext_resource type="Script" uid="uid://dxbxlvjfehf8m" path="res://scripts/prop_manager.gd" id="2_tefeu"]
 [ext_resource type="Shader" uid="uid://tq6p2epi80v3" path="res://shaders/water.gdshader" id="3_jyhfs"]
+[ext_resource type="Texture2D" uid="uid://fdxjm3w54lqr" path="res://assets/checkerboard.png" id="3_o6xl0"]
 [ext_resource type="Script" uid="uid://cceb30nmre84c" path="res://scripts/freecam.gd" id="3_tbgi4"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_ig7tw"]
@@ -20,6 +21,7 @@ sky = SubResource("Sky_0xm2m")
 glow_enabled = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tefeu"]
+albedo_texture = ExtResource("3_o6xl0")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_0xm2m"]
 render_priority = 0

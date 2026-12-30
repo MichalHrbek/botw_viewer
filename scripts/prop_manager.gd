@@ -18,11 +18,11 @@ func spawn_prop(prop: Dictionary) -> void:
 		node.text = conf_name
 		node.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	else:
-		node.scale = _parse_scale(prop["Scale"])*terrain.custom_scale
+		node.scale = _parse_scale(prop["Scale"])*terrain.custom_scale # *_parse_info_scale(info) - unused
 	
 	node.position = _parse_position(prop["Translate"])*terrain.custom_scale
 	node.quaternion = Basis.from_euler(
-		_parse_rotation(prop["Rotate"])*terrain.custom_scale,
+		_parse_rotation(prop["Rotate"]),
 		EULER_ORDER_ZYX
 	).get_rotation_quaternion()
 	
@@ -70,9 +70,18 @@ func apply_material_recursive(node: Node, material: Material, visibility_range_e
 	for child in node.get_children():
 		apply_material_recursive(child, material, visibility_range_end)
 
+
+func _parse_info_scale(info: Dictionary) -> Vector3:
+	var base: float = info.get("actorScale", 1.0)
+	return Vector3(
+		info.get("baseScaleX", 1.0),
+		info.get("baseScaleY", 1.0),
+		info.get("baseScaleZ", 1.0)
+	) * base
+
 func _parse_rotation(value) -> Vector3:
 	if value is float:
-		return Vector3(value, 0, 0)
+		return Vector3(0, value, 0)
 	if value is Array:
 		return Vector3(value[0], value[1], value[2])
 	return Vector3.ZERO
